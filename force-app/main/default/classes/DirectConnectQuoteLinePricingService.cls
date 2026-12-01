@@ -1,6 +1,15 @@
 public without sharing class DirectConnectQuoteLinePricingService {
     private static final String DIRECT_CONNECT_LEVEL = 'Direct Connect';
 
+    // UCM-61188: a Direct Connect Top Line Sales Price is the line's total
+    // top-line value, not a per-unit price. Downstream Top Line Total Price
+    // multiplies it by Quantity, so any Quantity other than 1 inflates the
+    // top line. Block those saves until the per-unit redesign ships.
+    @TestVisible
+    private static final String QUANTITY_MUST_BE_ONE_MESSAGE =
+        'Quantity must be 1 when a Top Line Sales Price is entered on a '
+        + 'Direct Connect product.';
+
     public static void applyPricing(List<QuoteLineItem> quoteLines) {
         Set<Id> pricebookEntryIds = new Set<Id>();
         for (QuoteLineItem quoteLine : quoteLines) {
@@ -26,6 +35,11 @@ public without sharing class DirectConnectQuoteLinePricingService {
             if (entry == null
                 || entry.Product2.Level_4__c != DIRECT_CONNECT_LEVEL
                 || quoteLine.Top_Line_Sales_Price__c == null) {
+                continue;
+            }
+
+            if (quoteLine.Quantity != 1) {
+                quoteLine.Quantity.addError(QUANTITY_MUST_BE_ONE_MESSAGE);
                 continue;
             }
 

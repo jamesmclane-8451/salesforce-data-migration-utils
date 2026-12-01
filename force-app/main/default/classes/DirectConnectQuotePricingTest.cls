@@ -102,7 +102,7 @@ private class DirectConnectQuotePricingTest {
             QuoteLineItem quoteLine = new QuoteLineItem(
                 QuoteId = data.quote.Id,
                 PricebookEntryId = entry.Id,
-                Quantity = 1000,
+                Quantity = 1,
                 UnitPrice = 1,
                 Top_Line_Sales_Price__c = 10000,
                 ServiceDate = Date.today()
@@ -128,12 +128,19 @@ private class DirectConnectQuotePricingTest {
             Test.stopTest();
 
             OpportunityLineItem opportunityLine = [
-                SELECT UnitPrice, Top_Line_Sales_Price__c
+                SELECT UnitPrice, Top_Line_Sales_Price__c,
+                       Top_Line_Total_Price__c
                 FROM OpportunityLineItem
                 WHERE OpportunityId = :data.opportunity.Id
                   AND PricebookEntryId = :entry.Id
                 LIMIT 1
             ];
+            System.assertEquals(
+                10000,
+                opportunityLine.Top_Line_Total_Price__c,
+                'UCM-61188 AC3: with Quantity 1 the line top-line total must '
+                + 'equal the entered Top Line Sales Price.'
+            );
             System.assertEquals(
                 1400,
                 opportunityLine.UnitPrice,
@@ -162,10 +169,12 @@ private class DirectConnectQuotePricingTest {
                 14
             );
 
+            // UCM-61188 AC4: the Quantity = 1 rule must not apply to
+            // non-Direct Connect products.
             QuoteLineItem quoteLine = new QuoteLineItem(
                 QuoteId = data.quote.Id,
                 PricebookEntryId = entry.Id,
-                Quantity = 1,
+                Quantity = 1000,
                 UnitPrice = 321,
                 Top_Line_Sales_Price__c = 10000,
                 ServiceDate = Date.today()
@@ -230,6 +239,133 @@ private class DirectConnectQuotePricingTest {
         }
     }
 
+
+    @IsTest
+    static void directConnectTopLineWithQuantityOtherThanOneIsBlockedOnInsert() {
+        QuoteSyncUtil.isRunningTest = true;
+        try {
+            TestData data = createBaseData();
+            PricebookEntry entry = createProductAndEntry(
+                data.pricebookId,
+                'Direct Connect Inflation Insert Test Product',
+                'Direct Connect',
+                14
+            );
+
+            QuoteLineItem quoteLine = new QuoteLineItem(
+                QuoteId = data.quote.Id,
+                PricebookEntryId = entry.Id,
+                Quantity = 20000000,
+                UnitPrice = 1,
+                Top_Line_Sales_Price__c = 100000,
+                ServiceDate = Date.today()
+            );
+            QuoteSyncUtil.populateRequiredFields(quoteLine);
+
+            Database.SaveResult result = Database.insert(quoteLine, false);
+            System.assert(
+                !result.isSuccess(),
+                'UCM-61188 AC1/AC2: a Direct Connect top-line price with '
+                + 'Quantity other than 1 must not save.'
+            );
+            System.assertEquals(
+                DirectConnectQuoteLinePricingService.QUANTITY_MUST_BE_ONE_MESSAGE,
+                result.getErrors()[0].getMessage()
+            );
+            System.assertEquals(
+                0,
+                [SELECT COUNT() FROM QuoteLineItem WHERE QuoteId = :data.quote.Id]
+            );
+        } finally {
+            QuoteSyncUtil.isRunningTest = false;
+            setTriggerStopper(false);
+        }
+    }
+
+    @IsTest
+    static void directConnectTopLineWithQuantityOtherThanOneIsBlockedOnUpdate() {
+        QuoteSyncUtil.isRunningTest = true;
+        try {
+            TestData data = createBaseData();
+            PricebookEntry entry = createProductAndEntry(
+                data.pricebookId,
+                'Direct Connect Inflation Update Test Product',
+                'Direct Connect',
+                14
+            );
+
+            QuoteLineItem quoteLine = new QuoteLineItem(
+                QuoteId = data.quote.Id,
+                PricebookEntryId = entry.Id,
+                Quantity = 1,
+                UnitPrice = 1,
+                Top_Line_Sales_Price__c = 100000,
+                ServiceDate = Date.today()
+            );
+            QuoteSyncUtil.populateRequiredFields(quoteLine);
+            insert quoteLine;
+
+            quoteLine.Quantity = 20000000;
+            Database.SaveResult result = Database.update(quoteLine, false);
+            System.assert(
+                !result.isSuccess(),
+                'UCM-61188 AC2: changing Quantity away from 1 must be blocked.'
+            );
+            System.assertEquals(
+                DirectConnectQuoteLinePricingService.QUANTITY_MUST_BE_ONE_MESSAGE,
+                result.getErrors()[0].getMessage()
+            );
+            System.assertEquals(
+                1,
+                [SELECT Quantity FROM QuoteLineItem WHERE Id = :quoteLine.Id]
+                    .Quantity
+            );
+        } finally {
+            QuoteSyncUtil.isRunningTest = false;
+            setTriggerStopper(false);
+        }
+    }
+
+    @IsTest
+    static void directConnectPerImpressionPricingAllowsAnyQuantity() {
+        QuoteSyncUtil.isRunningTest = true;
+        try {
+            TestData data = createBaseData();
+            PricebookEntry entry = createProductAndEntry(
+                data.pricebookId,
+                'Direct Connect Per Impression Test Product',
+                'Direct Connect',
+                14
+            );
+
+            // UCM-61188 AC5: per-impression Direct Connect lines (no
+            // Top Line Sales Price) keep saving at real quantities.
+            QuoteLineItem quoteLine = new QuoteLineItem(
+                QuoteId = data.quote.Id,
+                PricebookEntryId = entry.Id,
+                Quantity = 20000000,
+                UnitPrice = 0.0007,
+                ServiceDate = Date.today()
+            );
+            QuoteSyncUtil.populateRequiredFields(quoteLine);
+            insert quoteLine;
+
+            quoteLine.UnitPrice = 0.0008;
+            update quoteLine;
+
+            quoteLine = [
+                SELECT Quantity, UnitPrice, Top_Line_Sales_Price__c
+                FROM QuoteLineItem
+                WHERE Id = :quoteLine.Id
+            ];
+            System.assertEquals(20000000, quoteLine.Quantity);
+            System.assertEquals(0.0008, quoteLine.UnitPrice);
+            System.assertEquals(null, quoteLine.Top_Line_Sales_Price__c);
+        } finally {
+            QuoteSyncUtil.isRunningTest = false;
+            setTriggerStopper(false);
+        }
+    }
 
     @IsTest
     static void directConnectAdQuoteLineUsesKpmMediaType() {

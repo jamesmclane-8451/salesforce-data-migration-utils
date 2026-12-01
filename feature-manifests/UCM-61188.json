@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "jira": "UCM-61188",
+  "sourceEnvironment": "MCDEV8451",
+  "intendedTargets": [
+    "MCUAT8451",
+    "MCPROD"
+  ],
+  "operation": "update",
+  "packageManifest": "manifests/stories/UCM-61188.xml",
+  "purpose": "Block saving a Direct Connect quote line that has a user-entered Top Line Sales Price unless Quantity = 1, so Top Line Total Price (Top_Line_Sales_Price__c * Quantity) cannot inflate.",
+  "components": [
+    {
+      "type": "ApexClass",
+      "name": "DirectConnectQuoteLinePricingService",
+      "change": "Adds Quantity = 1 check before revenue-share UnitPrice calculation for Direct Connect lines with Top Line Sales Price."
+    },
+    {
+      "type": "ApexClass",
+      "name": "DirectConnectQuotePricingTest",
+      "change": "Main sync test uses Quantity 1 and asserts Top Line Total Price; adds insert/update block tests and per-impression pass test; non-Direct Connect test uses Quantity 1000."
+    }
+  ],
+  "dependencies": [
+    "DirectConnectQuoteLinePricingTrigger (unchanged, already active in all orgs)",
+    "QuoteLineItem.Top_Line_Sales_Price__c",
+    "Product2.Level_4__c",
+    "Product2.DLRS_Current_Revenue_Share_Percentage__c"
+  ],
+  "order": [
+    "DirectConnectQuoteLinePricingService",
+    "DirectConnectQuotePricingTest"
+  ],
+  "accessActivation": "None. No new fields, permissions, or activation steps.",
+  "dataSteps": "Separate from metadata (UCM-61188 AC6): after MCPROD deploy, set Quantity = 1 on the synced Direct Connect quote lines of the affected opportunities listed in the Jira story, plus the two unsynced quote lines with the same pattern; Sales Operations confirms totals.",
+  "tests": [
+    "DirectConnectQuotePricingTest"
+  ],
+  "rollback": "Redeploy the pre-change DirectConnectQuoteLinePricingService and DirectConnectQuotePricingTest bodies (committed as baseline 0753ddd; identical service body in MCPROD).",
+  "sourceControl": {
+    "remote": "origin",
+    "baseRef": "origin/main",
+    "baseCommit": "6b95ab1de552e2d9136f2e7083e3da985415b5bc",
+    "branch": "feature/UCM-61188-direct-connect-topline-quantity"
+  },
+  "validationStatus": "MCDEV8451 check-only validation succeeded 2026-12-01 (deploy 0AfWK00000HUTij0AH): 8/8 DirectConnectQuotePricingTest methods passed; DirectConnectQuoteLinePricingService coverage 54/59 lines",
+  "deploymentStatus": "Deployed to MCDEV8451 2026-12-01 (deploy 0AfWK00000HUTqn0AH); post-deploy retrieve matches Git for both classes",
+  "liveVerification": {
+    "env": "MCDEV8451",
+    "date": "2026-12-01",
+    "method": "API DML with a temporary Direct Connect product (14% revenue share), deleted afterward",
+    "results": {
+      "AC1/AC2 insert Qty 20,000,000 + Top Line 100,000": "blocked with required message on Quantity",
+      "AC2 update Qty 1 -> 20,000,000": "blocked",
+      "AC3 insert Qty 1 + Top Line 100,000": "saved; UnitPrice 14,000",
+      "AC5 per-impression Qty 20,000,000, no Top Line": "saved and editable"
+    },
+    "notVerified": [
+      "Error display inside the reps quote-editing UI"
+    ]
+  },
+  "decisions": [
+    {
+      "date": "2026-12-01",
+      "by": "Story owner",
+      "decision": "AC7: leave OpportunityLineItem.Top_Line_Sales_Price__c editable on opportunity products; no rule or layout change. Direct-entry path stays open until the long-term per-unit redesign."
+    }
+  ]
+}
