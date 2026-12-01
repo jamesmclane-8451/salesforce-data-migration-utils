@@ -13,19 +13,25 @@
     {
       "type": "ApexClass",
       "name": "DirectConnectQuoteLinePricingService",
-      "change": "Adds Quantity = 1 check before revenue-share UnitPrice calculation for Direct Connect lines with Top Line Sales Price."
+      "change": "Adds Quantity = 1 check before revenue-share UnitPrice calculation for Direct Connect lines with Top Line Sales Price. Built on the MCUAT8451 version, which includes the UCM-55057 change-only UnitPrice assignment."
     },
     {
       "type": "ApexClass",
       "name": "DirectConnectQuotePricingTest",
-      "change": "Main sync test uses Quantity 1 and asserts Top Line Total Price; adds insert/update block tests and per-impression pass test; non-Direct Connect test uses Quantity 1000."
+      "change": "Main sync test uses Quantity 1 and asserts Top Line Total Price; adds insert/update block tests and per-impression pass test; non-Direct Connect test uses Quantity 1000. Built on the MCUAT8451 version; the UCM-55057 synced-edit test now uses Quantity 1."
+    },
+    {
+      "type": "ApexTrigger",
+      "name": "DirectConnectQuoteLinePricingTrigger",
+      "change": "No UCM-61188 logic change. Carries the UCM-55057 TriggerStopper.stopQuoteLine guard already live in MCUAT8451 so all orgs run the same reviewed version."
     }
   ],
   "dependencies": [
     "DirectConnectQuoteLinePricingTrigger (unchanged, already active in all orgs)",
     "QuoteLineItem.Top_Line_Sales_Price__c",
     "Product2.Level_4__c",
-    "Product2.DLRS_Current_Revenue_Share_Percentage__c"
+    "Product2.DLRS_Current_Revenue_Share_Percentage__c",
+    "UCM-55057 changes (service, test, trigger guard) are live in MCUAT8451 but not MCPROD; promoting this package to MCPROD also promotes them."
   ],
   "order": [
     "DirectConnectQuoteLinePricingService",
@@ -36,15 +42,15 @@
   "tests": [
     "DirectConnectQuotePricingTest"
   ],
-  "rollback": "Redeploy the pre-change DirectConnectQuoteLinePricingService and DirectConnectQuotePricingTest bodies (committed as baseline 0753ddd; identical service body in MCPROD).",
+  "rollback": "Per org, redeploy that org's pre-change bodies (MCDEV8451: baseline commit 0753ddd; MCUAT8451: bodies backed up before deploy, which include UCM-55057).",
   "sourceControl": {
     "remote": "origin",
     "baseRef": "origin/main",
     "baseCommit": "6b95ab1de552e2d9136f2e7083e3da985415b5bc",
     "branch": "feature/UCM-61188-direct-connect-topline-quantity"
   },
-  "validationStatus": "MCDEV8451 check-only validation succeeded 2026-12-01 (deploy 0AfWK00000HUTij0AH): 8/8 DirectConnectQuotePricingTest methods passed; DirectConnectQuoteLinePricingService coverage 54/59 lines",
-  "deploymentStatus": "Deployed to MCDEV8451 2026-12-01 (deploy 0AfWK00000HUTqn0AH); post-deploy retrieve matches Git for both classes",
+  "validationStatus": "Check-only validation succeeded on the UAT-based build: MCDEV8451 0AfWK00000HUXJK0A5 and MCUAT8451 0AfV900000FNjIMKA1, 9/9 DirectConnectQuotePricingTest methods each; service coverage 56/61, trigger 2/2",
+  "deploymentStatus": "MCDEV8451 deployed (0AfWK00000HUTsS0AX); MCUAT8451 pending",
   "liveVerification": {
     "env": "MCDEV8451",
     "date": "2026-12-01",

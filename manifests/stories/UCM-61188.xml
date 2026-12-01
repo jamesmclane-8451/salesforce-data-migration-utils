@@ -5,5 +5,9 @@
         <members>DirectConnectQuotePricingTest</members>
         <name>ApexClass</name>
     </types>
+    <types>
+        <members>DirectConnectQuoteLinePricingTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
     <version>61.0</version>
 </Package>

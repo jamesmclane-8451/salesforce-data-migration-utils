@@ -53,9 +53,20 @@ public without sharing class DirectConnectQuoteLinePricingService {
                 continue;
             }
 
-            quoteLine.UnitPrice = (
+            Decimal newUnitPrice = (
                 quoteLine.Top_Line_Sales_Price__c * revenueShare / 100
             ).setScale(2, RoundingMode.HALF_UP);
+
+            // UCM-55057: only assign when the value actually changes.
+            // An unconditional re-assignment here re-touches a field that
+            // Salesforce's native Quote<->Opportunity sync already synced
+            // earlier in the same transaction, which makes the native sync
+            // engine reject a second sync of the same record pair with
+            // "Attempted to sync object X which was previously synced in
+            // this transaction".
+            if (quoteLine.UnitPrice != newUnitPrice) {
+                quoteLine.UnitPrice = newUnitPrice;
+            }
         }
     }
 

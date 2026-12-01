@@ -16,6 +16,10 @@ private class DirectConnectQuotePricingTest {
     }
 
     private static TestData createBaseData() {
+        return createBaseData(null);
+    }
+
+    private static TestData createBaseData(Id opportunityRecordTypeId) {
         TestData data = new TestData();
         data.pricebookId = Test.getStandardPricebookId();
         update new Pricebook2(
@@ -46,6 +50,9 @@ private class DirectConnectQuotePricingTest {
             Beta_Project__c = false,
             First_Bill_Date__c = 'Upon Signature'
         );
+        if (opportunityRecordTypeId != null) {
+            data.opportunity.RecordTypeId = opportunityRecordTypeId;
+        }
         QuoteSyncUtil.populateRequiredFields(data.opportunity);
 
         setTriggerStopper(true);
@@ -150,6 +157,99 @@ private class DirectConnectQuotePricingTest {
                 10000,
                 opportunityLine.Top_Line_Sales_Price__c,
                 'OpportunityLineItemHelper must copy the Quote top-line value.'
+            );
+        } finally {
+            QuoteSyncUtil.isRunningTest = false;
+            setTriggerStopper(false);
+        }
+    }
+
+    @IsTest
+    static void editingSyncedDirectConnectQuoteLineDoesNotThrowPreviouslySyncedError() {
+        // UCM-55057: editing a synced Quote Line's Top_Line_Sales_Price__c for a
+        // Direct Connect product on a Comms-record-type Opportunity must not
+        // throw "Attempted to sync object ... which was previously synced in
+        // this transaction." DirectConnectQuoteLinePricingTrigger must respect
+        // TriggerStopper.stopQuoteLine the same way QuoteLineSyncTrigger does,
+        // so it doesn't re-fire during the sync chain's own recursive
+        // QuoteLineItem Database.update() calls.
+        QuoteSyncUtil.isRunningTest = true;
+        try {
+            Id commsRecordTypeId = Schema.SObjectType.Opportunity
+                .getRecordTypeInfosByDeveloperName()
+                .get('Comms')
+                .getRecordTypeId();
+            TestData data = createBaseData(commsRecordTypeId);
+            PricebookEntry entry = createProductAndEntry(
+                data.pricebookId,
+                'UCM-55057 Direct Connect TikTok Measurement',
+                'Direct Connect',
+                14
+            );
+
+            QuoteLineItem quoteLine = new QuoteLineItem(
+                QuoteId = data.quote.Id,
+                PricebookEntryId = entry.Id,
+                Quantity = 1,
+                UnitPrice = 1,
+                Top_Line_Sales_Price__c = 10000,
+                ServiceDate = Date.today()
+            );
+            QuoteSyncUtil.populateRequiredFields(quoteLine);
+            insert quoteLine;
+
+            Test.startTest();
+
+            data.opportunity.SyncedQuoteId = data.quote.Id;
+            update data.opportunity;
+
+            Quote syncedQuote = [
+                SELECT Id, IsSyncing
+                FROM Quote
+                WHERE Id = :data.quote.Id
+            ];
+            System.assertEquals(
+                true,
+                syncedQuote.IsSyncing,
+                'Quote must be actively syncing to reproduce UCM-55057.'
+            );
+
+            QuoteLineItem lineToEdit = [
+                SELECT Id, Top_Line_Sales_Price__c
+                FROM QuoteLineItem
+                WHERE Id = :quoteLine.Id
+            ];
+            lineToEdit.Top_Line_Sales_Price__c = 20000;
+            // Prior to the fix, this update threw INVALID_OPERATION:
+            // "Attempted to sync object [Id] which was previously synced in
+            // this transaction" and rolled back the whole transaction.
+            update lineToEdit;
+
+            Test.stopTest();
+
+            QuoteLineItem updatedQuoteLine = [
+                SELECT UnitPrice, Top_Line_Sales_Price__c
+                FROM QuoteLineItem
+                WHERE Id = :quoteLine.Id
+            ];
+            System.assertEquals(
+                2800,
+                updatedQuoteLine.UnitPrice,
+                '14% of a $20,000 top-line price must be $2,800 after the edit.'
+            );
+
+            OpportunityLineItem pairedLine = [
+                SELECT UnitPrice, Top_Line_Sales_Price__c
+                FROM OpportunityLineItem
+                WHERE OpportunityId = :data.opportunity.Id
+                  AND PricebookEntryId = :entry.Id
+                LIMIT 1
+            ];
+            System.assertEquals(
+                2800,
+                pairedLine.UnitPrice,
+                'The paired Opportunity Line Item must reflect the '
+                + 'recalculated Direct Connect price after the edit.'
             );
         } finally {
             QuoteSyncUtil.isRunningTest = false;
