@@ -50,20 +50,35 @@
     "branch": "feature/UCM-61188-direct-connect-topline-quantity"
   },
   "validationStatus": "Check-only validation succeeded on the UAT-based build: MCDEV8451 0AfWK00000HUXJK0A5 and MCUAT8451 0AfV900000FNjIMKA1, 9/9 DirectConnectQuotePricingTest methods each; service coverage 56/61, trigger 2/2",
-  "deploymentStatus": "MCDEV8451 deployed (0AfWK00000HUTsS0AX); MCUAT8451 pending",
+  "deploymentStatus": "Deployed to MCDEV8451 (0AfWK00000HUTsS0AX) and MCUAT8451 (0AfV900000FNnyfKAD) from commit bbce8ea; post-deploy retrieve matches Git for all three components in both orgs. MCPROD not deployed.",
   "liveVerification": {
-    "env": "MCDEV8451",
-    "date": "2026-12-01",
-    "method": "API DML with a temporary Direct Connect product (14% revenue share), deleted afterward",
-    "results": {
-      "AC1/AC2 insert Qty 20,000,000 + Top Line 100,000": "blocked with required message on Quantity",
-      "AC2 update Qty 1 -> 20,000,000": "blocked",
-      "AC3 insert Qty 1 + Top Line 100,000": "saved; UnitPrice 14,000",
-      "AC5 per-impression Qty 20,000,000, no Top Line": "saved and editable"
+    "MCDEV8451": {
+      "env": "MCDEV8451",
+      "date": "2026-12-01",
+      "method": "API DML with a temporary Direct Connect product (14% revenue share), deleted afterward",
+      "results": {
+        "AC1/AC2 insert Qty 20,000,000 + Top Line 100,000": "blocked with required message on Quantity",
+        "AC2 update Qty 1 -> 20,000,000": "blocked",
+        "AC3 insert Qty 1 + Top Line 100,000": "saved; UnitPrice 14,000",
+        "AC5 per-impression Qty 20,000,000, no Top Line": "saved and editable"
+      },
+      "notVerified": [
+        "Error display inside the reps quote-editing UI"
+      ]
     },
-    "notVerified": [
-      "Error display inside the reps quote-editing UI"
-    ]
+    "MCUAT8451": {
+      "date": "2026-12-01",
+      "method": "Rolled-back anonymous Apex using a real Direct Connect product (Direct Connect TTD Targeting), plus the Ad Placements Line Item Configuration UI on an existing draft test quote",
+      "results": {
+        "Quote line insert Qty 20,000,000 + Top Line": "blocked with required message",
+        "Quote line update Qty 1 -> 20,000,000": "blocked",
+        "Quote line Qty 1 + Top Line 100,000": "saved; UnitPrice 14,000",
+        "Per-impression Qty 20,000,000, no Top Line": "saved",
+        "Synced opportunity product Quantity edit": "blocked by native Salesforce quote sync (cannot update Quantity while synchronized)",
+        "AC3 after sync": "Top Line Total Price 100,000 at Qty 1",
+        "UI: Line Item Configuration, Impressions 1 -> 20,000,000, Save": "error toast shows the required message; record unchanged (Qty 1)"
+      }
+    }
   },
   "decisions": [
     {
