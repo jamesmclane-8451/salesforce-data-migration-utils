@@ -78,6 +78,18 @@
         "AC3 after sync": "Top Line Total Price 100,000 at Qty 1",
         "UI: Line Item Configuration, Impressions 1 -> 20,000,000, Save": "error toast shows the required message; record unchanged (Qty 1)"
       }
+    },
+    "MCUAT8451_UI_least_privileged": {
+      "date": "2026-12-01",
+      "persona": "KPM Standard User via Setup Login As (banner-confirmed)",
+      "method": "Persona created the quote from a temporary test Opportunity (Create Quote), added three Direct Connect placements via Add Placements, configured each in Line Item Configuration, then Start Sync; all test records deleted afterward and Session Settings browser caching restored.",
+      "results": {
+        "New placement: Impressions 20,000,000 + Top Line 100,000": "blocked; error toast with required message; line unchanged",
+        "New placement: Impressions 1 + Top Line 100,000": "saved; net 14,000",
+        "Per-impression placement: Impressions 20,000,000, no Top Line": "saved",
+        "Edit saved line Impressions 1 -> 20,000,000": "blocked; line unchanged",
+        "Start Sync -> Opportunity page": "Net Top Line Amount $120,000 shown; Top_Line_Amount__c 120,000 (100,000 + 20,000 per-impression)"
+      }
     }
   },
   "decisions": [
