@@ -43,3 +43,10 @@ validation_rule_bypass_backup_*.csv
 *.parquet
 *.feather
 
+
+# Salesforce project runtime artifacts
+.sf/
+.sfdx/
+*.zip
+backups/
+evidence/runtime/

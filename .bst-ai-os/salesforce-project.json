@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "projectName": "EventBridge",
+  "sourceRoot": "force-app/main/default",
+  "storyManifestDirectory": "manifests/stories",
+  "featureManifestDirectory": "feature-manifests",
+  "sourceEnvironment": "MCDEV8451",
+  "targetEnvironments": [
+    "MCUAT8451",
+    "MCPROD"
+  ],
+  "promotionOrder": [
+    "MCDEV8451",
+    "MCUAT8451",
+    "MCPROD"
+  ],
+  "requirements": {
+    "checkOnlyBeforeDeploy": true,
+    "destinationBackup": true,
+    "postDeployRetrieveAndCompare": true,
+    "sameCommitAcrossEnvironments": true,
+    "separateDataSteps": true
+  }
+}
